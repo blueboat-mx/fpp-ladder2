@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FPP 사다리 타기</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    /* Apple design tokens */
+    --primary:#0066cc; --primary-focus:#0071e3; --primary-on-dark:#2997ff;
+    --ink:#1d1d1f; --body-muted:#86868b; --ink-muted-48:#7a7a7a;
+    --canvas:#ffffff; --parchment:#f5f5f7; --pearl:#fafafc;
+    --tile-dark:#272729; --tile-dark-2:#2a2a2c; --on-dark:#ffffff; --body-on-dark:#cccccc;
+    --hairline:#e0e0e0; --divider-soft:#f0f0f0;
+    --r-sm:8px; --r-md:11px; --r-lg:18px; --r-pill:9999px;
+    --product-shadow:rgba(0,0,0,0.22) 3px 5px 30px 0;
+    --font:"SF Pro Text","SF Pro Display",system-ui,-apple-system,BlinkMacSystemFont,"Inter",sans-serif;
+  }
+  *{ box-sizing:border-box; margin:0; padding:0; }
+  body{
+    font-family:var(--font); background:var(--parchment); color:var(--ink);
+    min-height:100vh; display:flex; align-items:center; justify-content:center;
+    padding:32px 24px; -webkit-font-smoothing:antialiased;
+    font-feature-settings:"ss03";
+  }
+  .wrap{ width:100%; max-width:680px; }
+
+  /* 라이트 히어로 (입력 영역) */
+  .hero{ text-align:center; padding:8px 0 40px; }
+  .badge{
+    display:inline-block; color:var(--body-muted);
+    font-size:12px; font-weight:600; letter-spacing:.02em; text-transform:uppercase;
+    margin-bottom:18px;
+  }
+  h1{
+    font-size:56px; font-weight:600; line-height:1.07; letter-spacing:-0.03em;
+    color:var(--ink); margin-bottom:18px;
+  }
+  .lead{
+    font-size:24px; font-weight:300; line-height:1.4; letter-spacing:0;
+    color:var(--ink); max-width:520px; margin:0 auto 36px;
+  }
+  .input-row{ display:flex; gap:12px; max-width:480px; margin:0 auto 14px; }
+  input{
+    flex:1; height:48px; padding:12px 20px; font-size:17px; font-family:inherit;
+    letter-spacing:-0.022em; border-radius:var(--r-pill);
+    border:1px solid rgba(0,0,0,0.08); background:var(--canvas); color:var(--ink);
+    outline:none; transition:border .15s;
+  }
+  input::placeholder{ color:var(--body-muted); }
+  input:focus{ border:2px solid var(--primary-focus); padding:11px 19px; }
+  button.cta{
+    height:48px; padding:11px 28px; font-size:17px; font-weight:400; font-family:inherit;
+    border:none; border-radius:var(--r-pill); cursor:pointer;
+    color:#fff; background:var(--primary); transition:transform .12s;
+  }
+  button.cta:active{ transform:scale(0.95); }
+  button.cta:focus-visible{ outline:2px solid var(--primary-focus); outline-offset:2px; }
+  button.cta:disabled{ background:var(--primary); opacity:.4; cursor:not-allowed; }
+  .hint{ font-size:14px; letter-spacing:-0.016em; color:var(--body-muted); }
+
+  /* 다크 타일 (사다리 무대) — 시스템 유일의 드롭섀도우 적용 */
+  #stage{ margin-top:8px; }
+  .tile-dark{
+    background:var(--tile-dark); border-radius:var(--r-lg);
+    padding:40px 28px 28px; box-shadow:var(--product-shadow);
+  }
+  svg{ width:100%; height:auto; display:block; }
+
+  /* 결과 메시지 (타일) */
+  .msg{
+    margin-top:24px; padding:48px 32px; border-radius:var(--r-lg); text-align:center;
+    opacity:0; transform:translateY(8px); transition:.4s; display:none;
+  }
+  .msg.show{ opacity:1; transform:none; display:block; }
+  .msg .eyebrow{
+    display:block; font-size:12px; font-weight:600; letter-spacing:.06em;
+    text-transform:uppercase; margin-bottom:14px;
+  }
+  .msg .big{ display:block; font-size:40px; font-weight:600; letter-spacing:-0.01em; line-height:1.1; margin-bottom:12px; }
+  .msg .desc{ font-size:21px; font-weight:600; letter-spacing:0.01em; line-height:1.19; }
+  .msg .note{ display:block; margin-top:24px; font-size:14px; font-weight:400; letter-spacing:-0.016em; line-height:1.43; }
+  .msg.win .note{ color:var(--primary-on-dark); }
+  /* 당첨 = 다크 타일 + Sky Link Blue */
+  .msg.win{ background:var(--tile-dark); color:var(--on-dark); box-shadow:var(--product-shadow); }
+  .msg.win .eyebrow{ color:var(--primary-on-dark); }
+  .msg.win .desc{ color:var(--body-on-dark); }
+  /* 탈락 = 파치먼트(라이트) */
+  .msg.lose{ background:var(--canvas); color:var(--ink); border:1px solid var(--hairline); }
+  .msg.lose .eyebrow{ color:var(--body-muted); }
+  .msg.lose .desc{ color:var(--body-muted); }
+  /* 오류 = 라이트 */
+  .msg.err{ background:var(--canvas); color:var(--ink); border:1px solid var(--hairline); }
+  .msg.err .eyebrow{ color:var(--body-muted); }
+  .msg.err .desc{ color:var(--body-muted); font-weight:400; font-size:17px; line-height:1.47; }
+
+  /* 관리자 패널 */
+  .admin{ margin-top:28px; }
+  .admin h2{ font-size:24px; font-weight:600; letter-spacing:-0.01em; margin-bottom:8px; text-align:center; }
+  .admin .ah-sub{ text-align:center; color:var(--body-muted); font-size:14px; margin-bottom:24px; }
+  .cols{ display:grid; grid-template-columns:1fr 1fr; gap:20px; }
+  .col{ background:var(--canvas); border:1px solid var(--hairline); border-radius:var(--r-lg); padding:24px; }
+  .col h3{ font-size:17px; font-weight:600; letter-spacing:-0.022em; margin-bottom:16px; text-align:center; }
+  .col ol{ list-style:none; }
+  .col li{
+    display:flex; align-items:center; gap:12px; padding:11px 0;
+    border-bottom:1px solid var(--divider-soft); font-size:17px; letter-spacing:-0.022em;
+  }
+  .col li:last-child{ border-bottom:none; }
+  .col li .num{ font-size:14px; color:var(--body-muted); min-width:22px; }
+  .col .dot{ width:7px; height:7px; border-radius:50%; }
+  .col.w .dot{ background:var(--primary); }
+  .col.l .dot{ background:var(--ink-muted-48); }
+  .reset{
+    display:block; margin:28px auto 0; height:44px; padding:11px 22px;
+    font-size:17px; font-weight:400; font-family:inherit; cursor:pointer;
+    background:transparent; color:var(--primary); border:1px solid var(--primary);
+    border-radius:var(--r-pill); transition:transform .12s;
+  }
+  .reset:active{ transform:scale(0.95); }
+
+  /* 폭죽 */
+  .confetti{ position:fixed; width:8px; height:14px; top:-20px; z-index:99; border-radius:2px;
+             animation:fall linear forwards; }
+  @keyframes fall{ to{ transform:translateY(110vh) rotate(720deg); opacity:0; } }
+
+  @media (max-width:560px){
+    h1{ font-size:34px; } .lead{ font-size:19px; }
+    .input-row{ flex-direction:column; } .cols{ grid-template-columns:1fr; }
+    .msg{ padding:36px 24px; } .msg .big{ font-size:30px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hero">
+    <span class="badge">FPP 7/5 Plogging</span>
+    <h1>플플플 사다리 타기</h1>
+    <p class="lead">본인 이름을 입력한 후 출발을 눌러주세요!</p>
+    <div class="input-row">
+      <input id="nameInput" type="text" placeholder="이름을 입력하세요" autocomplete="off">
+      <button class="cta" id="startBtn">출발</button>
+    </div>
+    <p class="hint">등록된 참가자만 참여할 수 있습니다.</p>
+  </div>
+
+  <div id="stage"></div>
+  <div id="message" class="msg"></div>
+  <div id="adminPanel"></div>
+</div>
+
+<script>
+/* ===== 결과 데이터 (고정) ===== */
+const WINNERS = ["강에스더","이한나","김효진"];
+const LOSERS  = [];
+const ADMIN_CODE = "5134";
+
+const RESULT = {};
+WINNERS.forEach(n => RESULT[n] = true);
+LOSERS.forEach(n => RESULT[n] = false);
+
+const $ = id => document.getElementById(id);
+const nameInput = $("nameInput"), startBtn = $("startBtn");
+const stage = $("stage"), message = $("message"), adminPanel = $("adminPanel");
+
+let busy = false;
+
+startBtn.addEventListener("click", go);
+nameInput.addEventListener("keydown", e => { if (e.key === "Enter") go(); });
+
+function clearAll(){
+  stage.innerHTML = ""; adminPanel.innerHTML = "";
+  message.className = "msg"; message.innerHTML = "";
+}
+
+function go(){
+  if (busy) return;
+  const raw = nameInput.value.trim();
+  if (!raw) { nameInput.focus(); return; }
+  clearAll();
+
+  if (raw === ADMIN_CODE){ showAdmin(); return; }
+
+  if (!(raw in RESULT)){
+    message.className = "msg err show";
+    message.innerHTML = "<span class='eyebrow'>Not found</span><span class='big'>등록된 참가자가 아닙니다</span><span class='desc'>이름을 다시 확인해 주세요.</span>";
+    return;
+  }
+
+  runLadder(raw, RESULT[raw]);
+}
+
+/* ===== 사다리 생성 & 애니메이션 ===== */
+function runLadder(name, isWin){
+  busy = true; startBtn.disabled = true;
+
+  // 색상 (Apple 토큰)
+  const C_RAIL = "rgba(255,255,255,0.16)";
+  const C_TOKEN = "#2997ff";   // Sky Link Blue (다크 위)
+  const C_TAG = "#0066cc", C_TAG_TXT = "#ffffff";
+  const C_WIN = "#0066cc", C_WIN_TXT = "#ffffff";
+  const C_LOSE = "#2a2a2c", C_LOSE_TXT = "#cccccc";
+
+  const R = 7, ROWS = 10;
+  const W = 560, padX = 40, topY = 70, botY = 430;
+  const railX = i => padX + i * ((W - 2*padX)/(R-1));
+  const rowY  = r => topY + 30 + r * ((botY - topY - 50)/(ROWS-1));
+
+  // 충분히 지그재그로 내려갈 때까지 사다리 재생성
+  const MIN_TURNS = 4;
+  let rungs, start, pos, pts, landing, turns, tries = 0;
+  do {
+    rungs = [];
+    for (let r=0; r<ROWS; r++){
+      const set = new Set();
+      for (let i=0; i<R-1; i++){
+        if (set.has(i-1)) continue;
+        if (Math.random() < 0.5) set.add(i);
+      }
+      rungs.push(set);
+    }
+    start = Math.floor(Math.random()*R);
+    pos = start; turns = 0;
+    pts = [{x: railX(pos), y: topY}];
+    for (let r=0; r<ROWS; r++){
+      pts.push({x: railX(pos), y: rowY(r)});
+      if (rungs[r].has(pos-1)){ pos -= 1; pts.push({x: railX(pos), y: rowY(r)}); turns++; }
+      else if (rungs[r].has(pos)){ pos += 1; pts.push({x: railX(pos), y: rowY(r)}); turns++; }
+    }
+    pts.push({x: railX(pos), y: botY});
+    landing = pos; tries++;
+  } while (turns < MIN_TURNS && tries < 60);
+
+  const ns = "http://www.w3.org/2000/svg";
+  const wrap = document.createElement("div");
+  wrap.className = "tile-dark";
+  const svg = document.createElementNS(ns,"svg");
+  svg.setAttribute("viewBox", `0 0 ${W} ${botY+70}`);
+
+  for (let i=0;i<R;i++) line(svg, railX(i), topY, railX(i), botY, C_RAIL, 3);
+  for (let r=0;r<ROWS;r++) rungs[r].forEach(i=> line(svg, railX(i), rowY(r), railX(i+1), rowY(r), C_RAIL, 3));
+
+  // 시작 표식 (이름)
+  const tag = document.createElementNS(ns,"g");
+  const tb = document.createElementNS(ns,"rect");
+  tb.setAttribute("x", railX(start)-38); tb.setAttribute("y", topY-48);
+  tb.setAttribute("width",76); tb.setAttribute("height",32);
+  tb.setAttribute("rx",16); tb.setAttribute("fill",C_TAG);
+  tag.appendChild(tb);
+  tag.appendChild(text(railX(start), topY-26, name, C_TAG_TXT, 15, 600));
+  svg.appendChild(tag);
+
+  // 도착 칸
+  const boxes = [];
+  for (let i=0;i<R;i++){
+    const g = document.createElementNS(ns,"g");
+    const rc = document.createElementNS(ns,"rect");
+    rc.setAttribute("x", railX(i)-26); rc.setAttribute("y", botY+8);
+    rc.setAttribute("width",52); rc.setAttribute("height",42);
+    rc.setAttribute("rx",11); rc.setAttribute("fill","#2a2a2c");
+    g.appendChild(rc);
+    const tx = text(railX(i), botY+34, "?", "#86868b", 18, 600);
+    g.appendChild(tx); svg.appendChild(g);
+    boxes.push({rc, tx});
+  }
+
+  const trail = document.createElementNS(ns,"polyline");
+  trail.setAttribute("fill","none"); trail.setAttribute("stroke",C_TOKEN);
+  trail.setAttribute("stroke-width",5); trail.setAttribute("stroke-linejoin","round");
+  trail.setAttribute("stroke-linecap","round");
+  svg.appendChild(trail);
+
+  const token = document.createElementNS(ns,"circle");
+  token.setAttribute("r",9); token.setAttribute("fill",C_TOKEN);
+  token.setAttribute("stroke","#fff"); token.setAttribute("stroke-width",3);
+  token.setAttribute("cx",pts[0].x); token.setAttribute("cy",pts[0].y);
+  svg.appendChild(token);
+
+  wrap.appendChild(svg); stage.appendChild(wrap);
+
+  const segLen = []; let total = 0;
+  for (let i=1;i<pts.length;i++){
+    const d = Math.hypot(pts[i].x-pts[i-1].x, pts[i].y-pts[i-1].y);
+    segLen.push(d); total += d;
+  }
+
+  const DURATION = 3200; let startT = null;
+  function frame(t){
+    if (startT === null) startT = t;
+    const prog = Math.min((t-startT)/DURATION, 1);
+    const dist = prog * total;
+    let acc = 0, idx = 0;
+    while (idx < segLen.length && acc + segLen[idx] < dist){ acc += segLen[idx]; idx++; }
+    let cx, cy; const drawn = [];
+    for (let i=0;i<=idx && i<pts.length;i++) drawn.push(pts[i]);
+    if (idx < segLen.length){
+      const f = segLen[idx] ? (dist-acc)/segLen[idx] : 0;
+      cx = pts[idx].x + (pts[idx+1].x - pts[idx].x)*f;
+      cy = pts[idx].y + (pts[idx+1].y - pts[idx].y)*f;
+    } else { cx = pts[pts.length-1].x; cy = pts[pts.length-1].y; }
+    drawn.push({x:cx, y:cy});
+    token.setAttribute("cx", cx); token.setAttribute("cy", cy);
+    trail.setAttribute("points", drawn.map(p=>`${p.x},${p.y}`).join(" "));
+    if (prog < 1){ requestAnimationFrame(frame); }
+    else { reveal(boxes, landing, isWin, name, {C_WIN,C_WIN_TXT,C_LOSE,C_LOSE_TXT}); }
+  }
+  requestAnimationFrame(frame);
+
+  function line(svg,x1,y1,x2,y2,stroke,w){
+    const l = document.createElementNS(ns,"line");
+    l.setAttribute("x1",x1); l.setAttribute("y1",y1);
+    l.setAttribute("x2",x2); l.setAttribute("y2",y2);
+    l.setAttribute("stroke",stroke); l.setAttribute("stroke-width",w);
+    l.setAttribute("stroke-linecap","round"); svg.appendChild(l);
+  }
+  function text(x,y,str,fill,size,weight){
+    const t = document.createElementNS(ns,"text");
+    t.setAttribute("x",x); t.setAttribute("y",y);
+    t.setAttribute("text-anchor","middle"); t.setAttribute("fill",fill);
+    t.setAttribute("font-size",size); t.setAttribute("font-weight",weight||400);
+    t.setAttribute("font-family",'-apple-system, system-ui, Inter, sans-serif');
+    t.setAttribute("letter-spacing","-0.3");
+    t.textContent = str; return t;
+  }
+}
+
+function reveal(boxes, landing, isWin, name, col){
+  const b = boxes[landing];
+  b.rc.setAttribute("fill", isWin ? col.C_WIN : col.C_LOSE);
+  b.tx.textContent = isWin ? "당첨" : "탈락";
+  b.tx.setAttribute("fill", isWin ? col.C_WIN_TXT : col.C_LOSE_TXT);
+  b.tx.setAttribute("font-size", 15);
+
+  setTimeout(()=>{
+    if (isWin){
+      message.className = "msg win show";
+      message.innerHTML = `<span class='eyebrow'>Winner</span><span class='big'>축하합니다</span><span class='desc'>${name} 님, 7월 5일에 만나요</span><span class='note'>선정 되신 분들은 이 화면을 캡쳐해서 문자에 답장해주세요</span>`;
+      confetti();
+    } else {
+      message.className = "msg lose show";
+      message.innerHTML = `<span class='eyebrow'>Result</span><span class='big'>다음에 만나요</span><span class='desc'>${name} 님, 아쉽지만 다음 기회에</span>`;
+    }
+    busy = false; startBtn.disabled = false;
+    nameInput.value = ""; nameInput.focus();
+  }, 500);
+}
+
+/* ===== 관리자 패널 ===== */
+function showAdmin(){
+  const row = (n,i)=>`<li><span class="num">${String(i+1).padStart(2,'0')}</span><span class="dot"></span>${n}</li>`;
+  const wList = WINNERS.map(row).join("");
+  const lList = LOSERS.map(row).join("");
+  adminPanel.innerHTML = `
+    <div class="admin">
+      <h2>전체 명단</h2>
+      <p class="ah-sub">FPP 7/5 Plogging · Admin</p>
+      <div class="cols">
+        <div class="col w"><h3>당첨 · ${WINNERS.length}명</h3><ol>${wList}</ol></div>
+        <div class="col l"><h3>탈락 · ${LOSERS.length}명</h3><ol>${lList}</ol></div>
+      </div>
+      <button class="reset" onclick="document.getElementById('adminPanel').innerHTML='';document.getElementById('nameInput').value='';document.getElementById('nameInput').focus();">닫기</button>
+    </div>`;
+  nameInput.value = "";
+}
+
+/* ===== 폭죽 ===== */
+function confetti(){
+  const colors = ["#0066cc","#2997ff","#1d1d1f","#86868b","#ffffff"];
+  for (let i=0;i<80;i++){
+    const c = document.createElement("div");
+    c.className = "confetti";
+    c.style.left = Math.random()*100 + "vw";
+    c.style.background = colors[Math.floor(Math.random()*colors.length)];
+    c.style.animationDuration = (2 + Math.random()*2) + "s";
+    c.style.animationDelay = (Math.random()*0.5) + "s";
+    document.body.appendChild(c);
+    setTimeout(()=>c.remove(), 4500);
+  }
+}
+</script>
+</body>
+</html>
